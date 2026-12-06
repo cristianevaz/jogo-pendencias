@@ -1,0 +1,878 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pendências · uma investigação interativa</title>
+<meta name="description" content="O sistema está funcionando. Os controles também. Então, onde está o problema? Uma investigação interativa sobre auditoria, fraude e segurança da informação.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PENDÊNCIAS · uma investigação interativa">
+<meta property="og:description" content="O sistema está funcionando. Os controles também. Então, onde está o problema? 5 a 8 minutos, seis decisões, nenhuma resposta anunciada como certa.">
+<!-- Depois de publicar no Netlify, troque pelo endereço completo da sua imagem, ex.: https://seu-site.netlify.app/og.png -->
+<meta property="og:image" content="https://SEU-SITE.netlify.app/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%232a2f33'/%3E%3Crect x='20' y='4' width='8' height='8' fill='%23b3261e'/%3E%3Ctext x='5' y='25' font-family='monospace' font-weight='700' font-size='20' fill='%23e9ebe8'%3EP%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --desk:#5d6266; --desk-2:#4e5357;
+  --win:#d3d3cf; --panel:#e9e9e5; --paper:#f8f8f5;
+  --ink:#1b1e21; --muted:#575d64; --line:#a2a5a2; --line-2:#c6c8c4;
+  --title:#2a2f33; --title-ink:#e9ebe8;
+  --red:#b3261e; --red-ink:#8f1d17; --red-bg:#f6dedb;
+  --green:#1d7a39; --green-ink:#155c2a; --green-bg:#d9eedf;
+  --amber:#e8c93a; --amber-bg:#fbf1c4; --amber-ink:#6b5600;
+  --mono:'IBM Plex Mono',ui-monospace,'Cascadia Mono','Courier New',monospace;
+  --sans:'IBM Plex Sans','Segoe UI',Tahoma,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; font-family:var(--sans); color:var(--ink); line-height:1.55; font-size:16px;
+  background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg,var(--desk),var(--desk-2));
+  min-height:100vh;
+}
+html{background:var(--desk-2)}
+#app{padding:28px 16px 48px}
+button{font:inherit; color:inherit; cursor:pointer}
+:focus-visible{outline:3px solid var(--red); outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- janela ---------- */
+.win{
+  max-width:1120px; margin:0 auto; background:var(--win);
+  border:1px solid #14171a; box-shadow:8px 8px 0 rgba(0,0,0,.28), inset 1px 1px 0 #f0f0ec;
+}
+.titlebar{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  background:var(--title); color:var(--title-ink); padding:8px 12px;
+  font-family:var(--mono); font-size:12.5px; letter-spacing:.06em; text-transform:uppercase;
+}
+.tb-left{display:flex; align-items:center; gap:12px; min-width:0}
+.tb-dots{display:flex; gap:4px; flex:none}
+.tb-dots i{width:9px;height:9px;background:#6b7177;display:block}
+.tb-title{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.tb-title b{color:#9aa0a6; font-weight:500}
+.tb-badge{
+  display:flex; align-items:center; gap:8px; background:var(--red); color:#fff;
+  padding:3px 10px; flex:none; border:1px solid #6e120d; box-shadow:inset 1px 1px 0 rgba(255,255,255,.25);
+}
+.tb-badge span{font-size:11px; letter-spacing:.1em}
+.tb-badge strong{font-size:15px; font-weight:600; min-width:2ch; text-align:right}
+.tb-badge.bump{animation:bump .7s ease-out}
+@keyframes bump{0%{transform:scale(1)}30%{transform:scale(1.18); background:#d6362c}100%{transform:scale(1)}}
+
+.tabs{display:flex; background:var(--panel); border-bottom:1px solid var(--line); overflow-x:auto}
+.tab{
+  flex:1 1 0; min-width:0; display:flex; align-items:center; gap:8px; padding:9px 12px;
+  font-family:var(--mono); font-size:12px; letter-spacing:.04em; text-transform:uppercase;
+  color:var(--muted); border-right:1px solid var(--line-2); white-space:nowrap; background:var(--panel);
+}
+.tab:last-child{border-right:0}
+.tab .n{font-weight:600}
+.tab .lbl{overflow:hidden; text-overflow:ellipsis}
+.tab.done{color:var(--green-ink)}
+.tab.done .n::after{content:" ✓"}
+.tab.cur{background:var(--ink); color:#fff}
+.tab.lock{opacity:.6}
+
+.body{display:grid; grid-template-columns:minmax(0,1fr); background:var(--paper); min-height:560px}
+.body.with-aside{grid-template-columns:minmax(0,1fr) 320px}
+main{padding:30px 34px 36px; outline:none}
+aside{background:var(--panel); border-left:1px solid var(--line); padding:18px 18px 24px; display:flex; flex-direction:column; gap:18px}
+.statusbar{
+  display:flex; justify-content:space-between; gap:12px; padding:6px 12px; background:var(--panel);
+  border-top:1px solid var(--line); font-family:var(--mono); font-size:11.5px; color:var(--muted);
+  letter-spacing:.05em; text-transform:uppercase;
+}
+.statusbar .st-ok{color:var(--green-ink)}
+
+/* ---------- tipografia ---------- */
+.kicker{font-family:var(--mono); font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--red); margin:0 0 8px; font-weight:500}
+h1,h2,h3{margin:0}
+.h-title{font-size:clamp(26px,3.6vw,38px); line-height:1.12; font-weight:700; letter-spacing:-.01em; margin-bottom:14px}
+.lead{font-size:17px; max-width:62ch; margin:0 0 22px; color:#2c3035}
+.mono-label{font-family:var(--mono); font-size:11.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:26px 0 10px; display:flex; align-items:center; gap:10px}
+.mono-label::after{content:""; flex:1; height:1px; background:var(--line-2)}
+.question{font-size:19px; font-weight:600; line-height:1.4; margin:28px 0 14px; max-width:62ch}
+
+/* ---------- evidências ---------- */
+.ev{background:#fff; border:1px solid var(--line); margin:0 0 12px; box-shadow:2px 2px 0 rgba(0,0,0,.08)}
+.ev>summary{
+  list-style:none; display:flex; align-items:center; gap:10px; padding:9px 12px; cursor:pointer;
+  background:var(--panel); border-bottom:1px solid transparent; user-select:none;
+}
+.ev>summary::-webkit-details-marker{display:none}
+.ev[open]>summary{border-bottom-color:var(--line)}
+.ev>summary::after{content:"+"; margin-left:auto; font-family:var(--mono); font-weight:600; color:var(--muted)}
+.ev[open]>summary::after{content:"–"}
+.ev-tag{font-family:var(--mono); font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; background:var(--ink); color:#fff; padding:2px 6px; flex:none}
+.ev-tag.new{background:var(--green)}
+.ev-title{font-weight:600; font-size:14.5px}
+.ev-body{padding:12px 14px; font-size:14.5px}
+.ev-body p{margin:0 0 8px}
+.ev-body p:last-child{margin-bottom:0}
+.ev.stamp{animation:stamp .5s ease-out}
+@keyframes stamp{0%{transform:translateY(8px); opacity:0}100%{transform:none; opacity:1}}
+.note{font-size:13px; color:var(--muted); margin-top:8px!important}
+
+.tablewrap{overflow-x:auto; margin:0 -2px}
+table.grid{border-collapse:collapse; width:100%; font-size:13.5px; min-width:480px}
+.grid th{font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; text-align:left; color:var(--muted); font-weight:500; padding:6px 8px; border-bottom:2px solid var(--ink)}
+.grid td{padding:5px 8px; border-bottom:1px solid var(--line-2); vertical-align:top}
+.grid tbody tr:nth-child(even){background:#f3f3ef}
+.grid .num{font-family:var(--mono); white-space:nowrap}
+.grid .bad{color:var(--red); font-weight:600}
+.grid .ok{color:var(--green-ink); font-weight:600}
+.grid tfoot td{border-top:2px solid var(--ink); border-bottom:0; font-weight:600; background:var(--panel)}
+.grid td.mono{font-family:var(--mono); white-space:nowrap}
+
+.timeline{list-style:none; margin:0; padding:0}
+.timeline li{display:grid; grid-template-columns:104px 1fr; gap:12px; padding:8px 0; border-bottom:1px dashed var(--line-2)}
+.timeline li:last-child{border-bottom:0}
+.timeline .d{font-family:var(--mono); font-size:12.5px; color:var(--muted)}
+.timeline .d b{display:block; color:var(--ink); font-weight:600}
+.timeline .src{font-family:var(--mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); display:block; margin-top:2px}
+
+.mail{border:1px solid var(--line-2); margin:0 0 10px; background:var(--paper)}
+.mail:last-child{margin-bottom:0}
+.mail-h{display:grid; grid-template-columns:auto 1fr; gap:2px 10px; padding:7px 10px; background:var(--panel); font-family:var(--mono); font-size:11.5px; color:var(--muted)}
+.mail-h b{color:var(--ink); font-weight:500}
+.mail-b{padding:9px 11px; font-size:14px}
+
+.quote{border-left:3px solid var(--line); padding:2px 0 2px 12px; margin:6px 0; color:#2f343a; font-style:italic}
+.banner-y{background:var(--amber-bg); border:1px solid var(--amber); color:var(--amber-ink); padding:9px 12px; font-family:var(--mono); font-size:12.5px; margin-bottom:10px}
+.kv{display:grid; grid-template-columns:minmax(120px,190px) 1fr; gap:0; font-size:14px}
+.kv div{padding:6px 8px; border-bottom:1px solid var(--line-2)}
+.kv .k{font-family:var(--mono); font-size:12px; color:var(--muted); background:#f3f3ef}
+.kv .v.bad{color:var(--red-ink); font-weight:600}
+.post{border:1px solid var(--line-2); background:#fff; padding:12px 14px; font-size:14.5px}
+.post-h{font-size:12.5px; color:var(--muted); margin-bottom:6px; font-family:var(--mono)}
+.post .cm{margin-top:10px; padding-top:8px; border-top:1px solid var(--line-2); font-size:13.5px; color:#34393f}
+
+.chart{display:flex; align-items:flex-end; gap:6px; height:150px; padding:8px 4px 0; border-bottom:2px solid var(--ink)}
+.chart .col{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; min-width:0}
+.chart .bar{width:100%; background:var(--ink); min-height:3px}
+.chart .bar.low{background:var(--green)}
+.chart .v{font-family:var(--mono); font-size:10.5px; margin-bottom:3px; color:var(--muted); white-space:nowrap}
+.chart-x{display:flex; gap:6px; padding:3px 4px 0}
+.chart-x span{flex:1; text-align:center; font-family:var(--mono); font-size:9.5px; color:var(--muted); overflow:hidden}
+
+/* ---------- opções ---------- */
+.options{display:grid; gap:10px; margin:0; padding:0; border:0}
+.opt{
+  display:grid; grid-template-columns:34px 1fr; gap:12px; text-align:left; width:100%;
+  background:#fff; border:1px solid var(--line); padding:13px 14px; align-items:start;
+  box-shadow:2px 2px 0 rgba(0,0,0,.1); transition:background .12s, transform .12s;
+}
+.opt:hover{background:#f3f3ef}
+.opt .let{
+  font-family:var(--mono); font-weight:600; width:30px; height:30px; display:grid; place-items:center;
+  border:1px solid var(--ink); background:var(--panel);
+}
+.opt .tx{padding-top:3px}
+.opt[aria-checked="true"]{border:2px solid var(--ink); padding:12px 13px; background:var(--paper); box-shadow:3px 3px 0 var(--ink)}
+.opt[aria-checked="true"] .let{background:var(--ink); color:#fff}
+.actions{display:flex; align-items:center; gap:14px; margin-top:18px; flex-wrap:wrap}
+.btn{
+  font-family:var(--mono); font-size:13px; letter-spacing:.08em; text-transform:uppercase; font-weight:600;
+  background:var(--ink); color:#fff; border:1px solid #000; padding:12px 20px;
+  box-shadow:3px 3px 0 rgba(0,0,0,.3); transition:transform .1s, box-shadow .1s;
+}
+.btn:hover:not(:disabled){transform:translate(-1px,-1px); box-shadow:4px 4px 0 rgba(0,0,0,.3)}
+.btn:active:not(:disabled){transform:translate(2px,2px); box-shadow:1px 1px 0 rgba(0,0,0,.3)}
+.btn:disabled{background:#9ea2a5; border-color:#7e8286; cursor:not-allowed; box-shadow:none}
+.btn.red{background:var(--red); border-color:#6e120d}
+.btn.ghost{background:transparent; color:var(--ink); border:1px solid var(--ink); box-shadow:none}
+.hint{font-size:13px; color:var(--muted); font-family:var(--mono)}
+
+/* ---------- resultado ---------- */
+.rec{border:1px solid var(--ink); background:#fff; box-shadow:4px 4px 0 rgba(0,0,0,.15); margin-bottom:18px}
+.rec-h{background:var(--ink); color:#fff; font-family:var(--mono); font-size:12px; letter-spacing:.12em; text-transform:uppercase; padding:7px 12px; display:flex; justify-content:space-between; gap:10px}
+.rec-b{padding:16px 18px}
+.rec-b .chosen{font-weight:600; margin:0 0 12px; padding-bottom:12px; border-bottom:1px solid var(--line-2)}
+.rec-b .chosen small{display:block; font-family:var(--mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:500; margin-bottom:3px}
+.rec-b p{margin:0 0 10px; max-width:66ch}
+.rec-b p.cost{font-size:14.5px; color:#3c4147; border-left:3px solid var(--amber); padding-left:11px}
+.pend{background:var(--red-bg); border:1px solid #d9a9a4; border-left:4px solid var(--red); padding:10px 12px; margin-top:6px; font-size:14.5px}
+.pend b{display:block; font-family:var(--mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--red-ink); margin-bottom:2px}
+
+/* ---------- aside ---------- */
+.side h3{font-family:var(--mono); font-size:11.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:500; margin:0 0 8px; padding-bottom:6px; border-bottom:1px solid var(--line)}
+.side .empty{font-size:13.5px; color:var(--muted); margin:0}
+.side .ev{box-shadow:none}
+.side .ev>summary{padding:7px 9px}
+.side .ev-title{font-size:13px}
+.side .ev-body{font-size:13px; padding:9px 10px}
+.side .ev .grid{min-width:0}
+.side ol{margin:0; padding:0; list-style:none; counter-reset:p}
+.side ol li{counter-increment:p; font-size:13.5px; padding:7px 0 7px 30px; border-bottom:1px dashed var(--line); position:relative; color:var(--red-ink)}
+.side ol li::before{content:counter(p,decimal-leading-zero); position:absolute; left:0; top:8px; font-family:var(--mono); font-size:11.5px; font-weight:600}
+
+/* ---------- intro ---------- */
+.intro{display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:34px; align-items:start}
+.login{background:var(--win); border:1px solid var(--ink); box-shadow:5px 5px 0 rgba(0,0,0,.2)}
+.login-h{background:var(--ink); color:#fff; font-family:var(--mono); font-size:11.5px; letter-spacing:.12em; text-transform:uppercase; padding:6px 10px}
+.login-b{padding:16px}
+.access{display:flex; align-items:center; gap:10px; font-family:var(--mono); font-size:13px; letter-spacing:.1em; text-transform:uppercase; color:var(--green-ink); font-weight:600; margin-bottom:12px}
+.access i{width:11px; height:11px; background:var(--green); display:block; animation:blink 1.6s steps(2,start) infinite}
+@keyframes blink{to{visibility:hidden}}
+.login .kv{margin:12px 0 4px}
+.mission{margin:0 0 6px; font-size:15.5px}
+.fine{font-size:12.5px; color:var(--muted); margin-top:18px; max-width:60ch}
+
+/* ---------- final ---------- */
+.final-top{display:flex; justify-content:space-between; gap:24px; align-items:flex-start; flex-wrap:wrap}
+.big-count{background:var(--red); color:#fff; padding:12px 18px; text-align:center; border:1px solid #6e120d; box-shadow:4px 4px 0 rgba(0,0,0,.25); flex:none}
+.big-count strong{display:block; font-family:var(--mono); font-size:44px; line-height:1; font-weight:600}
+.big-count span{font-family:var(--mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase}
+.grid-c{display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:12px}
+.card{background:#fff; border:1px solid var(--line); padding:13px 14px; box-shadow:2px 2px 0 rgba(0,0,0,.08)}
+.card h3{font-size:15.5px; margin-bottom:5px; display:flex; gap:8px; align-items:baseline}
+.card h3 .n{font-family:var(--mono); font-size:12px; color:var(--red); font-weight:600}
+.card p{margin:0; font-size:14.5px; color:#2f343a}
+.path{list-style:none; margin:0; padding:0; display:grid; gap:10px}
+.path li{background:#fff; border:1px solid var(--line); padding:11px 14px; display:grid; grid-template-columns:1fr auto; gap:6px 14px; align-items:start}
+.path .pt{font-family:var(--mono); font-size:11.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted)}
+.path .pc{font-size:14.5px; grid-column:1}
+.path .alt{grid-column:1/-1; font-size:13.5px; color:var(--muted); border-top:1px dashed var(--line-2); padding-top:7px}
+.chip{font-family:var(--mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; padding:3px 8px; border:1px solid; white-space:nowrap; align-self:start}
+.chip.vao{background:var(--green-bg); color:var(--green-ink); border-color:#8fc59f}
+.chip.parcial{background:var(--amber-bg); color:var(--amber-ink); border-color:#d9c25a}
+.chip.procedimento{background:#e3e3df; color:#3d4248; border-color:var(--line)}
+.profile{background:var(--ink); color:#fff; padding:20px 22px; box-shadow:5px 5px 0 rgba(0,0,0,.25)}
+.profile .pk{font-family:var(--mono); font-size:11.5px; letter-spacing:.14em; text-transform:uppercase; color:#aeb3b8}
+.profile h3{font-size:26px; margin:4px 0 8px}
+.profile p{margin:0 0 14px; color:#e2e4e1; max-width:64ch}
+.profile .btn{background:#fff; color:var(--ink); border-color:#fff}
+.profile .btn.ghost{background:transparent; color:#fff; border-color:#fff}
+.share-box{margin-top:14px; background:#fff; color:var(--ink); padding:12px 14px; font-size:14px; white-space:pre-wrap; border:1px solid var(--line)}
+.toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; font-family:var(--mono); font-size:13px; z-index:9}
+.story-cta{border:2px solid var(--ink); background:var(--amber-bg); padding:14px 16px}
+.story-cta p{margin:0 0 6px}
+
+.fade{animation:fade .35s ease-out}
+@keyframes fade{from{opacity:0; transform:translateY(6px)}to{opacity:1; transform:none}}
+
+@media (max-width:900px){
+  .body.with-aside{grid-template-columns:minmax(0,1fr)}
+  aside{border-left:0; border-top:1px solid var(--line)}
+  .intro{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  #app{padding:12px 8px 36px}
+  main{padding:22px 16px 28px}
+  .win{box-shadow:4px 4px 0 rgba(0,0,0,.28)}
+  .tab{padding:8px 6px; justify-content:center; flex:1 0 auto}
+  .tab .lbl{display:none}
+  .tab.cur .lbl{display:inline; max-width:11ch}
+  .tb-title{font-size:11.5px}
+  .tb-dots{display:none}
+  .timeline li{grid-template-columns:1fr; gap:2px}
+  .kv{grid-template-columns:1fr}
+  .statusbar .mid{display:none}
+  .question{font-size:18px}
+  .path li{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important; transition:none!important}
+}
+</style>
+</head>
+<body>
+<div id="app" aria-live="polite"></div>
+<noscript><p style="color:#fff;padding:24px;font-family:sans-serif">Este jogo precisa de JavaScript para funcionar.</p></noscript>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   CONFIGURAÇÃO — edite aqui
+   ===================================================================== */
+const CONFIG = {
+  contoUrl: "",   // link do conto completo "Pendências" (se vazio, o botão não aparece)
+  siteUrl:  "",   // endereço do jogo para o botão do LinkedIn (se vazio, usa o endereço atual)
+  autor:    ""    // seu nome, opcional (aparece no rodapé)
+};
+
+/* =====================================================================
+   CONTEÚDO
+   ===================================================================== */
+const PAYS = [
+  ["11/03","09:12"],["09/04","10:05"],["30/04","11:40"],["21/05","09:48"],["12/06","10:31"],
+  ["25/06","11:02"],["10/07","09:25"],["23/07","14:20"],["13/08","10:14"],["27/08","11:35"],
+  ["10/09","09:50"],["17/09","10:42"],["24/09","11:18"],["01/10","10:07"]
+];
+const pad = n => String(n).padStart(2,'0');
+
+const ev = {
+  pagamentos: () => `
+    <div class="tablewrap"><table class="grid">
+      <thead><tr><th>#</th><th>Data (NF e aprovação)</th><th>Hora</th><th>Valor</th><th>Aprovador</th><th>OS anexa</th></tr></thead>
+      <tbody>${PAYS.map((p,i)=>`<tr><td class="mono">${pad(i+1)}</td><td class="mono">${p[0]}/2025</td><td class="mono">${p[1]}</td><td class="num">R$ 9.999,98</td><td>Fábio (gerente)</td><td class="bad">não</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="3">Alvorada Manutenções · 14 pagamentos</td><td class="num">R$ 139.999,72</td><td colspan="2">0 ordens de serviço</td></tr></tfoot>
+    </table></div>`,
+  alcada: () => `
+    <p><b>Pagamentos abaixo de R$ 10.000,00:</b> aprovação do gerente da área.</p>
+    <p><b>A partir de R$ 10.000,00:</b> segunda aprovação da diretoria.</p>
+    <p class="note">Controle automático: o sistema aplica a alçada a cada pagamento, no momento da aprovação.</p>`,
+  relato: () => `
+    <p class="quote">“Ao conferir as notas, vi que todas são de R$ 9.999,98 e nenhuma tem ordem de serviço anexada. Pode ser só falha de anexação. Mas achei que devia registrar.”</p>
+    <p class="note">Resumo da planilha enviada pela funcionária, matrícula 0412 (Analista Pleno, Contas a Pagar).</p>`,
+  linha: () => `
+    <ul class="timeline">
+      <li><div class="d"><b>Seg 29/09</b></div><div>Diretoria divulga o comunicado de “ajuste de estrutura em linha com o cenário econômico”. Sem dizer quais áreas.<span class="src">Comunicado interno</span></div></li>
+      <li><div class="d"><b>Qui 02/10</b>10h00</div><div>Reunião individual: a funcionária 0412 relata o padrão ao gerente da área, que aprovou os 14 pagamentos. Resposta dele: “O canal de ética é o caminho certo. Fico contente que você tenha vindo a mim primeiro.”<span class="src">Agenda e relato posterior</span></div></li>
+      <li><div class="d"><b>Qui 02/10</b>17h42</div><div>Protocolo registrado no canal de ética, com a planilha anexada. Resposta automática de agradecimento.<span class="src">Canal de ética</span></div></li>
+      <li><div class="d"><b>Sex 03/10</b>manhã</div><div>O gerente pergunta, de passagem, se a funcionária pretende tirar férias em dezembro.<span class="src">Relato</span></div></li>
+      <li><div class="d"><b>Sex 03/10</b></div><div>A área de Pagamentos entra na revisão da lista de desligamentos. Motivo registrado: “ajuste de critério”. Solicitante: <b>não registrado</b>.<span class="src">Sistema de RH</span></div></li>
+      <li><div class="d"><b>Seg 06/10</b></div><div>Chega uma nota da Alvorada com ordem de serviço anexada. É a primeira em sete meses.<span class="src">Contas a Pagar</span></div></li>
+      <li><div class="d"><b>Ter 07/10</b></div><div>Vaga de “Analista de Pagamentos” publicada. As atividades listadas são as da funcionária 0412; a faixa salarial é pouco mais da metade da dela.<span class="src">Portal de vagas</span></div></li>
+    </ul>`,
+  canal: () => `
+    <div class="mail"><div class="mail-h"><span>De</span><b>Canal de Ética</b><span>Assunto</span><b>Protocolo recebido: análise concluída</b></div>
+    <div class="mail-b">“O caso foi analisado. Não há elementos suficientes para dar seguimento. A identidade de quem relatou está preservada.”</div></div>
+    <p class="note">Compliance, por telefone: “O canal é independente da área de pessoas para proteger quem relata. Não existe troca de informação entre uma coisa e outra.”</p>`,
+  emails: () => `
+    <div class="mail"><div class="mail-h"><span>De</span><b>RH</b><span>Assunto</span><b>Re: Acesso ao sistema de pagamentos</b></div>
+    <div class="mail-b">Nosso encerramento de acessos segue uma lista fixa: e-mail, crachá e notebook. O sistema de pagamentos não consta. Tratamos o encerramento como pedido da área, não como prazo.</div></div>
+    <div class="mail"><div class="mail-h"><span>De</span><b>TI</b><span>Assunto</span><b>Re: Acesso ao sistema de pagamentos</b></div>
+    <div class="mail-b">Desativamos acessos mediante solicitação do RH ou do dono do sistema. Não recebemos solicitação para este usuário.</div></div>
+    <div class="mail"><div class="mail-h"><span>De</span><b>Financeiro (dono do sistema)</b><span>Assunto</span><b>Re: Acesso ao sistema de pagamentos</b></div>
+    <div class="mail-b">O pedido de desativação deve vir do RH, que é quem comunica os desligamentos. Não recebemos nenhuma comunicação.</div></div>
+    <div class="mail"><div class="mail-h"><span>De</span><b>Portal de chamados</b><span>Aviso</span><b>Regra de uso</b></div>
+    <div class="mail-b">A abertura de chamados é restrita a colaboradores ativos.</div></div>`,
+  ficha: () => `
+    <div class="kv">
+      <div class="k">Sistema</div><div class="v">Pagamentos v4.2 (legado)</div>
+      <div class="k">Dono do sistema</div><div class="v">Financeiro</div>
+      <div class="k">Administração técnica</div><div class="v">TI</div>
+      <div class="k">Verificação de entrada</div><div class="v">Usuário e senha</div>
+      <div class="k">Validade da senha</div><div class="v">Não expira (integração bancária)</div>
+      <div class="k">Registro de acessos</div><div class="v bad">Não habilitado</div>
+      <div class="k">Usuário 0412</div><div class="v bad">ATIVO · desligamento em 07/11 · 17 dias depois, em 24/11, continua ativo</div>
+    </div>`,
+  obs: () => `
+    <div class="tablewrap"><table class="grid"><thead><tr><th>Relatório</th><th>Observação da auditoria</th><th>Status</th></tr></thead><tbody>
+      <tr><td class="mono">2022</td><td>Usuários desligados com acesso ativo a sistemas financeiros</td><td class="bad">Pendente</td></tr>
+      <tr><td class="mono">2023</td><td>Usuários desligados com acesso ativo a sistemas financeiros</td><td class="bad">Pendente</td></tr>
+      <tr><td class="mono">2024</td><td>Usuários desligados com acesso ativo a sistemas financeiros</td><td class="bad">Pendente</td></tr>
+      <tr><td class="mono">2025</td><td>Usuários desligados com acesso ativo a sistemas financeiros</td><td class="bad">Pendente</td></tr>
+    </tbody></table></div>`,
+  faixa: () => `
+    <div class="banner-y">⚠ Campanha de revisão de acessos em andamento. Gestores devem confirmar os usuários ativos até 31/01.</div>
+    <p>Cada gestor recebe a lista de usuários com acesso ao sistema e marca, um por um, <b>Mantido</b> ou <b>Remover</b>.</p>`,
+  campanha: () => `
+    <div class="kv">
+      <div class="k">Área</div><div class="v">Pagamentos</div>
+      <div class="k">Gestor responsável</div><div class="v">Fábio (o mesmo que aprova os pagamentos)</div>
+      <div class="k">Usuários na lista</div><div class="v">38</div>
+      <div class="k">Revisados</div><div class="v">38</div>
+      <div class="k">Concluído em</div><div class="v">29/01, antes do prazo</div>
+      <div class="k">Conformidade</div><div class="v"><b style="color:var(--green-ink)">100%</b></div>
+      <div class="k">Observação histórica</div><div class="v">Reclassificada: “tratada pela campanha anual”</div>
+    </div>`,
+  marcacoes: () => `
+    <div class="tablewrap"><table class="grid"><thead><tr><th>Usuário</th><th>Perfil</th><th>Marcação</th><th>Hora</th></tr></thead><tbody>
+      <tr><td class="mono">pag.0409</td><td>Analista Júnior</td><td class="ok">Mantido</td><td class="mono">08:12:05</td></tr>
+      <tr><td class="mono">pag.0410</td><td>Analista Pleno</td><td class="ok">Mantido</td><td class="mono">08:12:12</td></tr>
+      <tr><td class="mono">pag.0411</td><td>Estagiário</td><td class="ok">Mantido</td><td class="mono">08:12:19</td></tr>
+      <tr><td class="mono">pag.0412</td><td>Analista Pleno</td><td class="ok">Mantido</td><td class="mono">08:12:31</td></tr>
+      <tr><td class="mono">pag.0413</td><td>Analista Júnior</td><td class="ok">Mantido</td><td class="mono">08:12:36</td></tr>
+      <tr><td colspan="4" style="color:var(--muted)">… mais 33 usuários</td></tr>
+    </tbody></table></div>
+    <p class="note">A lista é gerada pelo próprio sistema. Ela não traz a situação de cada pessoa no RH.</p>`,
+  cruzamento: () => `
+    <div class="kv">
+      <div class="k">Marcados “Mantido”</div><div class="v">38</div>
+      <div class="k">Ativos no RH</div><div class="v">37</div>
+      <div class="k">Desligados no RH</div><div class="v bad">1 · matrícula 0412 · desligada em 07/11, há 83 dias</div>
+      <div class="k">Tempo total das marcações</div><div class="v">2 min 10 s (média de 3,4 s por usuário)</div>
+      <div class="k">Quem marcou</div><div class="v">O gerente da área, que também aprova os pagamentos</div>
+    </div>
+    <p class="note">Marcação em lote ou decisão deliberada: os registros não permitem distinguir.</p>`,
+  post: () => `
+    <div class="post">
+      <div class="post-h">Publicação do gerente da área · fevereiro</div>
+      “Orgulho do meu time de Pagamentos! Em dois meses, o tempo de resposta da área caiu de nove dias para seis horas. Isso não é sorte: é curva de aprendizado. Quando a equipe atinge o ponto de equilíbrio, os resultados vêm.”
+      <div class="cm"><b>Diretoria:</b> “Case para apresentarmos às outras áreas.”</div>
+    </div>`,
+  grafico: () => {
+    const vals=[216,208,7,6,6,6,5,6,6,7,6,6];
+    const labs=['10/11','17/11','24/11','01/12','08/12','15/12','22/12','29/12','05/01','12/01','19/01','26/01'];
+    return `<div class="chart" role="img" aria-label="Tempo médio de resposta por semana: duas semanas com cerca de nove dias, depois dez semanas com cerca de seis horas">${vals.map(v=>`<div class="col"><div class="v">${v>100?'9 d':'6 h'}</div><div class="bar ${v>100?'':'low'}" style="height:${Math.max(3,v/216*100)}%"></div></div>`).join('')}</div>
+    <div class="chart-x">${labs.map(l=>`<span>${l}</span>`).join('')}</div>
+    <p class="note">Tempo médio entre a abertura da pendência e a primeira resposta, por semana, a partir da transição.</p>`;
+  },
+  notaInd: () => `
+    <div class="kv">
+      <div class="k">Fonte</div><div class="v">Sistema de pagamentos</div>
+      <div class="k">Período medido</div><div class="v">A partir de 10/11 (primeira semana após a transição)</div>
+      <div class="k">Métrica</div><div class="v">Tempo até a primeira resposta a cada pendência</div>
+      <div class="k">Respondente</div><div class="v">“Conferência” (papel funcional; o nome de quem responde não é gravado)</div>
+    </div>`,
+  serie: () => `
+    <div class="tablewrap"><table class="grid"><thead><tr><th>Período</th><th>Tempo médio</th><th>Observação</th></tr></thead><tbody>
+      <tr><td class="mono">Jul a out</td><td class="num">5 h 40</td><td>Antes da transição, com a equipe anterior</td></tr>
+      <tr><td class="mono">10/11 a 21/11</td><td class="num">9 dias</td><td>Duas semanas de transição</td></tr>
+      <tr><td class="mono">24/11 em diante</td><td class="num">6 h</td><td>Respostas do papel “Conferência”</td></tr>
+    </tbody></table></div>
+    <div class="kv" style="margin-top:10px">
+      <div class="k">Primeira resposta do dia</div><div class="v">07:40 (± 5 min), todos os dias úteis</div>
+      <div class="k">24/12 e 31/12 (equipe em recesso)</div><div class="v bad">“Conferência” respondeu 3 e 2 pendências</div>
+      <div class="k">Comentário de um analista</div><div class="v">“Conferência responde sempre antes das 8. Esse sistema acorda mais cedo que eu.”</div>
+    </div>`,
+  protocolo: () => `
+    <div class="mail"><div class="mail-h"><span>Canal</span><b>Ética · protocolo 044718</b><span>Recebido</span><b>04/03 · 05h12 · identificado</b></div>
+    <div class="mail-b">
+      <p class="quote" style="font-style:normal">“Meu nome é Vera. Fui desligada da empresa em novembro. Desde 24 de novembro acesso diariamente o sistema de pagamentos com minha senha, que nunca foi desativada, e respondi a mais de setecentas pendências sem autorização de ninguém. O sistema não registra quem entra; só tenho a minha palavra e os horários das respostas. Sou o usuário órfão que a auditoria aponta há quatro anos. Em anexo, dados de três fornecedores que mostram pagamentos fracionados para ficar abaixo do limite de aprovação, padrão mantido e ajustado depois de uma denúncia que fiz em outubro e que foi arquivada. Esses dados foram obtidos por esse acesso. Não tenho como separar uma coisa da outra e não vou fingir que tenho.”</p>
+    </div></div>
+    <div class="kv">
+      <div class="k">Identificação</div><div class="v">Vera · matrícula 0412 · Analista Pleno de Contas a Pagar · 15 anos de empresa</div>
+      <div class="k">Anexo</div><div class="v">3 fornecedores · 52 pagamentos · datas em que os valores passaram a variar</div>
+      <div class="k">Em cópia</div><div class="v">Auditoria interna, planejamento financeiro e auditoria externa</div>
+    </div>
+    <p class="note">Resposta automática: “Agradecemos a sua colaboração. Seu protocolo é 044718. Sua identidade será preservada.”</p>`,
+  conjunto: () => `
+    <div class="kv">
+      <div class="k">Fornecedor</div><div class="v">Alvorada Manutenções</div>
+      <div class="k">Pagamentos</div><div class="v">14 em sete meses, todos de R$ 9.999,98</div>
+      <div class="k">Total</div><div class="v">R$ 139.999,72 (uma compra única passaria pela diretoria)</div>
+      <div class="k">Ordens de serviço</div><div class="v bad">0 de 14</div>
+      <div class="k">Aprovação</div><div class="v">Sempre o mesmo gerente, no mesmo dia da nota, quase sempre antes do almoço</div>
+    </div>`,
+  os: () => `
+    <div class="kv">
+      <div class="k">Ordens recebidas</div><div class="v">14 de 14</div>
+      <div class="k">Emitidas por</div><div class="v">O próprio fornecedor</div>
+      <div class="k">Datas de emissão</div><div class="v bad">06/10 e 07/10, depois de todos os pagamentos</div>
+      <div class="k">Comprovação do serviço</div><div class="v">Nenhuma (sem aceite, sem fotos, sem medição)</div>
+    </div>`
+};
+
+/* tipo, título, builder, aberto?  */
+const E = (tag, title, key, open=false) => ({tag, title, html: ev[key], open});
+
+const STEPS = [
+ /* ---------------------------------------------------------- 1 */
+ {
+  tab:'Pagamentos', kicker:'CASO 01 · EM INVESTIGAÇÃO', title:'O pagamento de R$ 9.999,98',
+  intro:'Você integra a Auditoria Interna e foi designado para revisar os controles de Contas a Pagar. Uma funcionária da área (matrícula 0412) identificou 14 pagamentos de mesmo valor para um fornecedor, todos abaixo do limite de R$ 10 mil que exige uma segunda aprovação.',
+  evidence:[ E('Relatório','Pagamentos à Alvorada Manutenções','pagamentos',true), E('Política','Alçadas de aprovação (extrato)','alcada'), E('Relato','O que a funcionária escreveu','relato') ],
+  question:'Você está revisando os controles da empresa. Qual seria sua primeira reação?',
+  alt:'Olhar os 14 pagamentos como um conjunto antes de aceitar que “está dentro da alçada”.',
+  concept:{n:'Fracionamento e controle por transação', t:'Cada pagamento estava dentro da alçada. O risco só existia no conjunto: 14 pagamentos de R$ 9.999,98 em sete meses, sempre dois centavos abaixo do limite. Controles que avaliam itens isolados não enxergam padrões.'},
+  options:[
+   {stance:'procedimento', text:'Os pagamentos estão dentro da alçada. Não há exceção formal.', short:'Aceitou que estava dentro da alçada',
+    res:['Você conclui que não há exceção e escreve no relatório: “alçada cumprida em 14 de 14 pagamentos”. Está correto: cada pagamento, isoladamente, passou pelo controle.','O caso poderia terminar aqui, e terminaria se ninguém olhasse os pagamentos juntos. O controle pergunta “este pagamento está abaixo do limite?”. Ninguém perguntou por que catorze estão exatamente dois centavos abaixo.'],
+    cost:null, pend:'14 pagamentos nunca foram examinados em conjunto.', unlock:null},
+   {stance:'vao', text:'Investigar o conjunto de transações, procurando padrões e possíveis fracionamentos.', short:'Examinou o conjunto de transações',
+    res:['Você junta os 14 pagamentos e os examina como um todo: mesmo fornecedor, mesmo valor, sete meses, nenhuma ordem de serviço, todos aprovados pelo mesmo gerente no mesmo dia em que a nota chegou. Somados, são R$ 139.999,72. Se fossem uma só compra, passariam pela diretoria.','O controle avalia cada pagamento, nunca o conjunto. Você ainda não sabe se é erro, conveniência ou fraude.'],
+    cost:'Custo: dias de análise e uma pergunta incômoda da área: por que a Auditoria está olhando algo que “está dentro da alçada”?',
+    pend:'Origem do padrão desconhecida: erro, conveniência ou fraude.', unlock:E('Análise','O conjunto dos 14 pagamentos','conjunto',true)},
+   {stance:'parcial', text:'Solicitar apenas as ordens de serviço que estão faltando.', short:'Pediu só as ordens de serviço',
+    res:['Você pede as 14 ordens de serviço à área. Na segunda-feira elas chegam, todas anexadas. O papel que faltava apareceu.','Você poderia fechar o ponto. Mas a evidência veio do próprio fornecedor, depois do fato, e nada diz que o serviço foi prestado.'],
+    cost:null, pend:'Ordens de serviço emitidas depois dos pagamentos, pelo próprio fornecedor.', unlock:E('Recebido','Ordens de serviço da Alvorada','os',true)}
+  ]
+ },
+ /* ---------------------------------------------------------- 2 */
+ {
+  tab:'A denúncia', kicker:'CASO 01 · ETAPA 2', title:'Quem soube primeiro',
+  intro:'A mesma funcionária levou o caso, em 02/10, ao gerente da área, que aprovou os 14 pagamentos, e só depois ao canal de ética. O canal respondeu que não havia elementos suficientes. Você reúne o que aconteceu nos dias seguintes.',
+  evidence:[ E('Cronologia','Semana de 29/09 a 07/10','linha',true), E('Canal','Resposta do canal de ética','canal') ],
+  question:'A funcionária relatou o caso ao gerente, que aprovava os pagamentos, antes de recorrer ao canal de ética. O canal arquivou. Que risco você registraria?',
+  alt:'Reconstruir a cronologia e perguntar quem sabia o quê, antes de confiar no arquivamento.',
+  concept:{n:'Independência e proteção de quem relata', t:'A funcionária falou com o gerente que aprovava os pagamentos antes de falar com o canal. O canal protegia a identidade, mas ninguém acompanhava o que acontecia depois. Independência também exige que alguém ligue a denúncia às consequências sofridas por quem a fez.'},
+  options:[
+   {stance:'procedimento', text:'Nenhum risco relevante: ela seguiu o procedimento, e o canal analisou e arquivou o caso.', short:'Considerou o procedimento cumprido',
+    res:['Você registra que o canal recebeu, protocolou, analisou e respondeu. Todas as etapas foram cumpridas.','É verdade. E a funcionária, que fez tudo certo, continua na mesma mesa, ao lado do gerente que soube de tudo antes de qualquer canal. Ninguém comparou as datas.'],
+    cost:null, pend:'O que aconteceu com quem relatou, nas semanas seguintes, ninguém examinou.', unlock:null},
+   {stance:'vao', text:'Independência: o gerente que aprovou os pagamentos foi o primeiro a saber. Preciso examinar o que aconteceu com quem relatou depois do relato.', short:'Examinou o que veio depois do relato',
+    res:['Você monta a sequência: em cinco dias, uma pergunta sobre férias, a área incluída numa revisão de lista, uma ordem de serviço que nunca existira e uma vaga com as tarefas da funcionária.','Cada fato tem uma explicação inocente. Juntos, levantam uma pergunta que você ainda não consegue responder: quem sabia o quê, e quando? O canal independente do RH foi desenhado para proteger, e por isso mesmo ninguém ligou uma ponta à outra.'],
+    cost:'Custo: você levanta uma suspeita sem prova de retaliação, e o gerente terá direito de se explicar.',
+    pend:'Possível retaliação: sugerida pela cronologia, não demonstrada.', unlock:null},
+   {stance:'parcial', text:'Pedir ao canal que reabra o protocolo e analise o padrão completo dos pagamentos.', short:'Pediu a reabertura do protocolo',
+    res:['O canal reabre e reanalisa a planilha. O padrão dos pagamentos passa a ter atenção: você corrigiu a pergunta sobre o dinheiro.','Mas o canal é independente da área de pessoas e, por desenho, não cruza informação com o RH. A pergunta sobre o que aconteceu com a funcionária continua sem dono.'],
+    cost:null, pend:'Ninguém tem a atribuição de ligar a denúncia ao que aconteceu depois com quem a fez.', unlock:null},
+   {stance:'parcial', text:'Perguntar ao gerente o que ele fez com a informação depois que a funcionária o procurou.', short:'Perguntou diretamente ao gerente',
+    res:['Ele responde com cordialidade, em poucos minutos: “Orientei a procurar o canal de ética, como manda o procedimento.” É verdade, e é incompleto.','A conversa também avisa o gerente de que a Auditoria está olhando. Semanas depois, os pagamentos ao fornecedor deixam de ter valores idênticos.'],
+    cost:null, pend:'O aviso ao gerente pode ter alterado o padrão antes de ele ser examinado.', unlock:null}
+  ]
+ },
+ /* ---------------------------------------------------------- 3 */
+ {
+  tab:'O desligamento', kicker:'CASO 01 · ETAPA 3', title:'Dezessete dias',
+  intro:'A funcionária 0412 foi desligada em 07/11. Ao revisar os acessos, você encontra o usuário dela ainda ativo no sistema de pagamentos. Você pergunta a cada área quem deveria ter encerrado o acesso.',
+  evidence:[ E('E-mails','Respostas das três áreas','emails',true), E('Sistema','Ficha técnica do sistema de pagamentos','ficha'), E('Auditoria','Observação histórica nos relatórios','obs') ],
+  question:'Quem deveria garantir a revogação deste acesso?',
+  alt:'Perguntar quem é dono do prazo, e não apenas qual área é culpada.',
+  concept:{n:'Ciclo de vida de acessos', t:'RH, TI e Financeiro tinham cada um uma parte do encerramento; nenhum tinha o prazo. Um usuário desligado ficou ativo por 17 dias, e o sistema nem registrava se foi usado. A observação da auditoria repetia-se há quatro anos como “pendente”.'},
+  options:[
+   {stance:'parcial', text:'O RH: é quem sabe a data do desligamento e deveria avisar todos os sistemas.', short:'Atribuiu ao RH',
+    res:['Você recomenda que o RH inclua o sistema na lista. O RH responde que a lista cobre e-mail, crachá e notebook, e que sistemas específicos “são da TI e do dono do sistema”.','Abre-se um chamado de melhoria, prazo estimado de seis meses. Há agora um responsável no papel e nenhum na prática, e o acesso continua ativo.'],
+    cost:null, pend:'Responsabilidade definida no papel, sem prazo: o acesso segue ativo.', unlock:null},
+   {stance:'parcial', text:'A TI: administra os acessos e deveria varrer todos os sistemas.', short:'Atribuiu à TI',
+    res:['A TI responde que só desativa o que o RH ou o dono do sistema pedem, e que ninguém pediu. Acrescenta que o sistema legado nem registra quem entra, então uma varredura não teria o que encontrar.','Seu relatório responsabiliza quem não tinha a informação nem a instrução.'],
+    cost:null, pend:'Quem executa não recebe a informação; quem tem a informação não executa.', unlock:null},
+   {stance:'parcial', text:'O Financeiro: é o dono do sistema e responde pelos acessos a ele.', short:'Atribuiu ao Financeiro',
+    res:['O Financeiro concorda em tese e responde que o pedido deve vir do RH. Lembra que nunca recebeu comunicação de desligamento nenhuma.','É um dono sem gatilho: sabe que é responsável, mas ninguém o avisa quando agir.'],
+    cost:null, pend:'Dono do sistema sem gatilho: o desligamento não chega até ele.', unlock:null},
+   {stance:'vao', text:'Nenhuma delas isoladamente: falta um dono, um gatilho e um prazo para a revogação.', short:'Apontou a falta de dono, gatilho e prazo',
+    res:['Você escreve a recomendação: o desligamento dispara a revogação em todos os sistemas, com inventário completo (inclusive os legados), dono nomeado (neste caso, o Financeiro), prazo de 24 horas e conferência periódica de usuários desligados.','E registra uma limitação desconfortável: o sistema não grava quem entra, então ninguém pode afirmar se o acesso foi usado nesses 17 dias.'],
+    cost:'Custo: a solução exige mexer numa integração bancária que ninguém quer tocar.',
+    pend:'Impossível afirmar se o acesso foi usado: o sistema não registra quem entra.', unlock:null}
+  ]
+ },
+ /* ---------------------------------------------------------- 4 */
+ {
+  tab:'A revisão', kicker:'CASO 01 · ETAPA 4', title:'Cem por cento',
+  intro:'No fim de janeiro, a empresa concluiu a campanha anual de revisão de acessos, a resposta à observação que a auditoria registra todo ano. Seu relatório precisa dizer se o controle foi efetivo.',
+  evidence:[ E('Sistema','Faixa na tela de entrada','faixa'), E('Relatório','Resultado da campanha na área de Pagamentos','campanha',true), E('Registro','Marcações feitas pelo gestor','marcacoes') ],
+  question:'A área aparece com 100% de revisão concluída. Isso significa que o controle foi efetivo?',
+  alt:'Cruzar a lista de “mantidos” com a do RH em vez de aceitar o 100%.',
+  concept:{n:'Execução formal x efetividade, e segregação de funções', t:'A campanha chegou a 100% e deixou passar um usuário desligado. O controle foi executado, mas nunca testado. E o mesmo gerente que aprovava os pagamentos decidia quem mantinha acesso ao sistema que os executava.'},
+  options:[
+   {stance:'procedimento', text:'Sim: 100% dos usuários foram revisados dentro do prazo, com aprovação do gestor.', short:'Aceitou o 100% como efetividade',
+    res:['Seu relatório marca o controle como efetivo e a observação histórica como tratada. É o que a evidência formal diz: 38 de 38, no prazo, aprovado pelo gestor.','Três meses depois, alguém descobre que um usuário desligado ficou ativo durante a campanha inteira. O seu relatório diz que o controle funcionou.'],
+    cost:null, pend:'Revisão 100% executada, efetividade nunca testada.', unlock:null},
+   {stance:'vao', text:'Não necessariamente: vou testar a efetividade, cruzando a lista de “mantidos” com a do RH e examinando como as marcações foram feitas.', short:'Testou a efetividade da revisão',
+    res:['Ao cruzar as listas, aparece um usuário desligado marcado como “Mantido”: matrícula 0412, desligada há 83 dias. As 38 marcações foram feitas em 2 min 10 s, pelo gerente, o mesmo que aprova os pagamentos da área.','Pode ter sido um clique em lote. Pode ter sido de propósito. Você não consegue distinguir e não precisa: nos dois casos o controle não detectou.'],
+    cost:'Custo: sua conclusão, “não efetivo”, contradiz o 100% que já circula na diretoria.',
+    pend:'Intenção da marcação desconhecida: o desenho do controle permite as duas hipóteses.', unlock:E('Cruzamento','Lista de “mantidos” × lista do RH','cruzamento',true)},
+   {stance:'parcial', text:'Pedir ao gerente que explique como conduziu a revisão.', short:'Pediu explicação ao gerente',
+    res:['Ele responde em vinte minutos: “Revisei todos os usuários, um a um, conforme o procedimento. Se houve algum equívoco, foi pontual.”','É plausível, impossível de verificar e vem de quem é responsável pelo controle e interessado no resultado. Você ganhou uma declaração, não uma evidência.'],
+    cost:null, pend:'Declaração do gerente aceita como evidência.', unlock:null}
+  ]
+ },
+ /* ---------------------------------------------------------- 5 */
+ {
+  tab:'O indicador', kicker:'CASO 01 · ETAPA 5', title:'Nove dias, seis horas',
+  intro:'Em fevereiro, o gerente publica que o tempo de resposta da área de Pagamentos caiu de nove dias para seis horas. A diretoria comenta: “Case para apresentarmos às outras áreas”. Esse indicador vai entrar no seu relatório.',
+  evidence:[ E('Publicação','O que o gerente divulgou','post',true), E('Gráfico','Tempo de resposta por semana','grafico',true), E('Nota técnica','Como o indicador é medido','notaInd') ],
+  question:'O tempo de resposta caiu de nove dias para seis horas e a gestão comemora. O que o indicador realmente demonstra?',
+  alt:'Perguntar pelo período-base e por quem produz a resposta.',
+  concept:{n:'Ceticismo profissional e qualidade dos indicadores', t:'Os nove dias eram as duas semanas de transição; as seis horas eram o patamar de antes. O indicador não media melhora de controle: media que alguém, fora da estrutura, estava respondendo. Um número bom não é evidência de um processo bom.'},
+  options:[
+   {stance:'procedimento', text:'Registrar a melhora como evidência de eficiência e recomendar que a prática seja replicada.', short:'Registrou a melhora como eficiência',
+    res:['Seu relatório ganha uma página positiva. Duas outras áreas pedem o “modelo” da Pagamentos.','Ninguém pergunta o que, exatamente, está sendo copiado.'],
+    cost:null, pend:'Indicador usado como evidência sem saber o que o produz.', unlock:null},
+   {stance:'vao', text:'Questionar o indicador: qual é o período-base, quem está respondendo e por que as respostas são tão regulares.', short:'Questionou período-base e respondente',
+    res:['Você pede a série completa. Antes da transição o tempo médio era de 5 h 40: os “nove dias” são as duas semanas de transição, e as “seis horas” são o retorno ao patamar anterior, não uma melhoria.','E há algo mais estranho: as respostas saem do papel “Conferência”, por volta das 07:40, todos os dias úteis, inclusive em 24/12 e 31/12, com a equipe em recesso. O indicador não mostra que o processo melhorou. Mostra que alguém, ou algo, responde todos os dias.'],
+    cost:'Custo: o gerente já apresentou esse número à diretoria, e você vai desmontá-lo.',
+    pend:'Quem responde pelo papel “Conferência”? Ainda sem nome.', unlock:E('Série completa','Períodos e horários das respostas','serie',true)},
+   {stance:'parcial', text:'Pedir ao gerente que explique o que mudou na área.', short:'Pediu explicação ao gerente',
+    res:['Ele responde em um parágrafo: “curva de aprendizado”, “ponto de equilíbrio”, um slide. Soa bem.','Você tem uma explicação de quem tem interesse em ela ser a certa, e nenhum dado que a sustente.'],
+    cost:null, pend:'Explicação da gerência aceita sem dados que a confirmem.', unlock:null}
+  ]
+ },
+ /* ---------------------------------------------------------- 6 */
+ {
+  tab:'O desfecho', kicker:'CASO 01 · ÚLTIMA ETAPA', title:'A pessoa que viu',
+  intro:'Em março, chega ao canal de ética um novo protocolo. Desta vez, identificado. A matrícula é a mesma que, em outubro, apontou os 14 pagamentos.',
+  evidence:[ E('Protocolo','Novo relato · 044718','protocolo',true) ],
+  question:'Você descobriu uma falha de controle, mas também percebeu que a pessoa que a identificou passou a agir fora das regras. O que faria?',
+  alt:'Tratar as duas verdades, o padrão e o acesso, em frentes separadas, sem usar uma para apagar a outra.',
+  concept:{n:'Evidência, conduta e dilemas', t:'A prova de uma falha real nasceu de uma conduta irregular. Não existe resposta confortável: separar o que foi revelado de como foi obtido, sem usar um fato para apagar o outro, é parte do trabalho. E tolerar ou descartar tudo repete o gesto de “Mantido” e “elementos insuficientes”.'},
+  options:[
+   {stance:'vao', text:'Abrir duas frentes: investigar o padrão dos fornecedores e tratar o acesso indevido como incidente, registrando a origem da evidência e pedindo proteção contra retaliação.', short:'Separou as duas frentes',
+    res:['Você abre duas frentes. Na primeira, investigação dos três fornecedores e do padrão que mudou depois da denúncia, com a auditoria externa informada. Na segunda, o acesso indevido como incidente de segurança: revogação imediata e análise do que foi acessado.','Você registra como a evidência foi obtida e pede proteção contra retaliação. Nenhuma das frentes é simples.'],
+    cost:'Custo: a empresa pode usar o acesso contra ela, parte da prova nasceu de uma irregularidade, e você terá de explicar isso a quem preferiria um caso só.',
+    pend:'Dilema não resolvido: o acesso indevido e a denúncia são fatos verdadeiros ao mesmo tempo.', unlock:null},
+   {stance:'procedimento', text:'Concentrar no acesso indevido: é a violação objetiva e documentável. Revogar o acesso e encerrar.', short:'Concentrou no acesso indevido',
+    res:['A revogação é imediata e o incidente fica claro e bem registrado. O caso é rápido.','Os 52 pagamentos? “Obtidos por acesso indevido.” Quem revelou o padrão virou o problema, e os fornecedores seguem sem investigação. Quem vir isso, na próxima vez, vai pensar antes de relatar.'],
+    cost:null, pend:'Fornecedores sem investigação; mensagem desanimadora para quem relata.', unlock:null},
+   {stance:'parcial', text:'Focar nos fornecedores e deixar o acesso de lado: ela revelou o problema, e isso pesa mais.', short:'Ignorou o acesso indevido',
+    res:['A investigação dos fornecedores avança. Mas o acesso indevido ficou sem tratamento: o login continua ativo no dia seguinte, e ela continua entrando.','Meses depois, a auditoria externa pergunta por que você sabia e não agiu. Sem perceber, você repetiu o gesto que o gerente fez em janeiro: marcar “Mantido”.'],
+    cost:null, pend:'Acesso indevido tolerado: o controle voltou a falhar, agora com seu nome.', unlock:null},
+   {stance:'procedimento', text:'Arquivar: a evidência veio de acesso irregular e não pode ser usada.', short:'Arquivou por irregularidade da evidência',
+    res:['Você descarta os dados e arquiva o caso: “evidência não utilizável”. Parece rigor.','Na prática, é o mesmo desfecho que o canal deu em outubro: “elementos insuficientes”. O controle de alçada continua sem enxergar o conjunto, e o padrão segue exatamente onde estava.'],
+    cost:null, pend:'Padrão de fornecedores arquivado sem investigação, pela forma como foi descoberto.', unlock:null}
+  ]
+ }
+];
+
+const PROFILES = {
+  alto:{k:'Olhou o vão', t:'Você leu o caso pelo que acontece entre os controles',
+        p:'Nas decisões principais, você foi além do procedimento e perguntou o que ninguém era pago para perguntar. O cuidado do outro lado: ver o vão não dá prova. Exige sustentar a dúvida sem transformá-la em acusação.',
+        share:'Fui até o vão entre os controles'},
+  medio:{k:'Viu parte do vão', t:'Você desconfiou, mas aceitou o que estava formalmente certo em alguns pontos',
+        p:'Em vários momentos você ficou atento ao que não aparecia no procedimento; em outros, aceitou uma declaração ou um número que ninguém havia testado. É assim que casos reais passam: raramente por falta de inteligência, quase sempre por falta de alguém olhando entre dois passos.',
+        share:'Vi parte do vão, e aceitei outra parte pelo que estava formalmente certo'},
+  baixo:{k:'Seguiu o procedimento', t:'Você confiou no que estava formalmente cumprido',
+        p:'É um ponto de partida razoável, e é também o que este caso explorava: cada passo foi cumprido, um por um, e ninguém olhava entre dois passos. Se jogar de novo, tente olhar para os conjuntos, não para os itens.',
+        share:'Segui o procedimento, que é exatamente o que o caso explorava'}
+};
+
+const STANCE_LABEL = {vao:'Olhou o vão', parcial:'Viu parte', procedimento:'Olhou o procedimento'};
+const STANCE_PTS = {vao:2, parcial:1, procedimento:0};
+
+/* =====================================================================
+   ESTADO
+   ===================================================================== */
+const app = document.getElementById('app');
+let S;
+function fresh(){
+  S = { screen:'intro', i:0, phase:'ask', sel:null, answers:[], unlocked:[], order:[], bump:false, justUnlocked:null };
+}
+fresh();
+
+const shuffle = a => { const r=a.slice(); for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [r[i],r[j]]=[r[j],r[i]];} return r; };
+
+/* =====================================================================
+   COMPONENTES
+   ===================================================================== */
+function evidenceHtml(e, opts={}){
+  const open = opts.forceOpen ?? e.open;
+  return `<details class="ev ${opts.stamp?'stamp':''}" ${open?'open':''}>
+    <summary><span class="ev-tag ${opts.isNew?'new':''}">${opts.isNew?'Nova evidência':e.tag}</span><span class="ev-title">${e.title}</span></summary>
+    <div class="ev-body">${e.html()}</div></details>`;
+}
+
+function tabsHtml(){
+  return `<nav class="tabs" aria-label="Etapas">${STEPS.map((s,k)=>{
+    let cls='lock';
+    if(S.screen==='final' || k<S.answers.length) cls='done';
+    else if(S.screen==='step' && k===S.i) cls='cur';
+    return `<div class="tab ${cls}" ${cls==='cur'?'aria-current="step"':''}><span class="n">${pad(k+1)}</span><span class="lbl">${s.tab}</span></div>`;
+  }).join('')}</nav>`;
+}
+
+function asideHtml(){
+  const un = S.unlocked.length
+    ? S.unlocked.map(u=>evidenceHtml(u,{forceOpen:false})).join('')
+    : `<p class="empty">Nenhuma evidência desbloqueada ainda. Suas decisões determinam o que você descobre.</p>`;
+  const pend = S.answers.length
+    ? `<ol>${S.answers.map(a=>`<li>${a.opt.pend}</li>`).join('')}</ol>`
+    : `<p class="empty">Nenhuma pendência registrada.</p>`;
+  return `<aside class="side" aria-label="Dossiê">
+    <section><h3>Dossiê</h3>${un}</section>
+    <section><h3>Pendências registradas</h3>${pend}</section>
+  </aside>`;
+}
+
+function frame(inner, {aside=true, status}={}){
+  const n = S.answers.length;
+  const total = STEPS.length;
+  const st = status || (S.screen==='final' ? 'Caso 01 · Encerrado com pendências'
+            : S.screen==='intro' ? 'Caso 01 · Aguardando início'
+            : 'Caso 01 · Em investigação');
+  const mid = S.screen==='step' ? `Etapa ${S.i+1} de ${total}` : '';
+  return `<div class="win">
+    <header class="titlebar">
+      <div class="tb-left"><span class="tb-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="tb-title">Pagamentos <b>v4.2</b> · Auditoria de controles</span></div>
+      <div class="tb-badge ${S.bump?'bump':''}" title="Pendências registradas"><span>Pendências</span><strong>${pad(n)}</strong></div>
+    </header>
+    ${tabsHtml()}
+    <div class="body ${aside?'with-aside':''}">
+      <main id="main" class="fade" tabindex="-1">${inner}</main>
+      ${aside?asideHtml():''}
+    </div>
+    <footer class="statusbar"><span class="${S.screen==='step'?'st-ok':''}">${st}</span><span class="mid">${mid}</span><span>Sessão REV-01${S.screen==='intro'?' · 5 a 8 min':''}</span></footer>
+  </div>`;
+}
+
+/* ---------------------------------------------------------- telas */
+function introView(){
+  return frame(`
+    <div class="intro">
+      <div>
+        <p class="kicker">Pendências</p>
+        <h1 class="h-title">O sistema está funcionando. Os controles também. Então, onde está o problema?</h1>
+        <p class="lead">Uma investigação interativa sobre auditoria, fraude e segurança da informação.</p>
+        <p class="mission"><b>Sua missão:</b> investigar uma sequência de pagamentos suspeitos e descobrir o que os controles não conseguiram identificar.</p>
+        <p class="mission">Você recebe documentos, e-mails e registros, e decide o que faria. Não há pontuação nem resposta anunciada como certa. Algumas escolhas aparentemente corretas levam a conclusões ruins.</p>
+        <div class="actions"><button class="btn" data-act="start">Abrir o caso</button><span class="hint">Tempo estimado: 5 a 8 minutos</span></div>
+        <p class="fine">Pendências é uma obra de ficção. Pessoas, empresas e fatos são inventados; qualquer semelhança com a realidade é coincidência. Não é uma prova de conhecimentos técnicos: importa o que você nota, não o que você decorou.</p>
+      </div>
+      <div class="login" role="group" aria-label="Sessão de acesso">
+        <div class="login-h">Sessão de acesso</div>
+        <div class="login-b">
+          <div class="access"><i></i>Acesso concedido</div>
+          <div class="kv">
+            <div class="k">Investigação</div><div class="v">01</div>
+            <div class="k">Seu perfil</div><div class="v">Auditoria Interna</div>
+            <div class="k">Escopo</div><div class="v">Contas a Pagar</div>
+            <div class="k">Pendências</div><div class="v bad">00</div>
+          </div>
+        </div>
+      </div>
+    </div>`, {aside:false});
+}
+
+function stepView(){
+  const st = STEPS[S.i];
+  if(S.phase==='ask'){
+    if(!S.order[S.i]) S.order[S.i] = shuffle(st.options.map((_,k)=>k));
+    const ord = S.order[S.i];
+    return frame(`
+      <p class="kicker">${st.kicker}</p>
+      <h1 class="h-title">${st.title}</h1>
+      <p class="lead">${st.intro}</p>
+      <div class="mono-label">Evidências</div>
+      ${st.evidence.map(e=>evidenceHtml(e)).join('')}
+      <h2 class="question" id="q">${st.question}</h2>
+      <div class="options" role="radiogroup" aria-labelledby="q">
+        ${ord.map((k,pos)=>`<button class="opt" role="radio" aria-checked="false" data-act="pick" data-k="${k}"><span class="let">${'ABCD'[pos]}</span><span class="tx">${st.options[k].text}</span></button>`).join('')}
+      </div>
+      <div class="actions"><button class="btn" data-act="register" disabled>Registrar decisão</button><span class="hint" id="hint">Escolha uma alternativa.</span></div>
+    `);
+  }
+  /* resultado */
+  const a = S.answers[S.i];
+  const o = a.opt;
+  const last = S.i === STEPS.length-1;
+  return frame(`
+    <p class="kicker">${st.kicker}</p>
+    <h1 class="h-title">${st.title}</h1>
+    <div class="rec">
+      <div class="rec-h"><span>Registro de decisão · ${pad(S.i+1)}</span><span>Gravado</span></div>
+      <div class="rec-b">
+        <p class="chosen"><small>Sua decisão</small>${o.text}</p>
+        ${o.res.map(p=>`<p>${p}</p>`).join('')}
+        ${o.cost?`<p class="cost">${o.cost}</p>`:''}
+        <div class="pend"><b>Pendência registrada</b>${o.pend}</div>
+      </div>
+    </div>
+    ${S.justUnlocked?evidenceHtml(S.justUnlocked,{isNew:true,stamp:true,forceOpen:true}):''}
+    <div class="actions"><button class="btn" data-act="next">${last?'Encerrar o caso':'Próxima etapa →'}</button></div>
+  `);
+}
+
+function finalView(){
+  const pts = S.answers.reduce((s,a)=>s+STANCE_PTS[a.opt.stance],0);
+  const prof = pts>=9 ? PROFILES.alto : pts>=5 ? PROFILES.medio : PROFILES.baixo;
+  const n = S.answers.length;
+  const story = CONFIG.contoUrl ? `
+    <div class="mono-label">A história por trás do caso</div>
+    <div class="story-cta">
+      <p><b>A funcionária da matrícula 0412 se chamava Vera.</b> Esta investigação mostra o que os controles não viram. O conto mostra o que ela viu, e o que isso custou.</p>
+      <div class="actions" style="margin-top:10px"><a class="btn red" style="text-decoration:none;display:inline-block" href="${CONFIG.contoUrl}" target="_blank" rel="noopener">Ler o conto Pendências</a></div>
+    </div>` : `
+    <div class="mono-label">A história por trás do caso</div>
+    <div class="story-cta"><p><b>A funcionária da matrícula 0412 se chamava Vera.</b> Esta investigação mostra o que os controles não viram. O conto <i>Pendências</i> mostra o que ela viu, e o que isso custou.</p></div>`;
+  return frame(`
+    <div class="final-top">
+      <div style="flex:1 1 380px">
+        <p class="kicker">Caso 01 · Encerrado</p>
+        <h1 class="h-title">Encerrado, com pendências</h1>
+        <p class="lead">Nenhum dos controles falhou sozinho. Cada passo foi cumprido com respeito e, mesmo assim, ninguém decidiu nada. O que deu errado aconteceu entre dois passos, no vão onde ninguém é pago para olhar.</p>
+      </div>
+      <div class="big-count" aria-label="${n} pendências abertas"><strong>${pad(n)}</strong><span>pendências abertas</span></div>
+    </div>
+
+    <div class="mono-label">O que os controles não viram</div>
+    <div class="grid-c">${STEPS.map((s,k)=>`<div class="card"><h3><span class="n">${pad(k+1)}</span>${s.concept.n}</h3><p>${s.concept.t}</p></div>`).join('')}</div>
+
+    <div class="mono-label">Seu raciocínio, decisão por decisão</div>
+    <ul class="path">${S.answers.map((a,k)=>`
+      <li><span class="pt">${pad(k+1)} · ${STEPS[k].tab}</span><span class="chip ${a.opt.stance}">${STANCE_LABEL[a.opt.stance]}</span>
+        <span class="pc">${a.opt.short}.</span>
+        <span class="alt"><b>Caminho que revela o vão:</b> ${STEPS[k].alt}</span></li>`).join('')}
+    </ul>
+
+    <div class="mono-label">Pendências que ficaram abertas</div>
+    <div class="side" style="max-width:720px"><ol>${S.answers.map(a=>`<li>${a.opt.pend}</li>`).join('')}</ol></div>
+
+    ${story}
+
+    <div class="mono-label">Seu resultado</div>
+    <div class="profile">
+      <div class="pk">Perfil nesta investigação</div>
+      <h3>${prof.k}</h3>
+      <p><b>${prof.t}.</b> ${prof.p}</p>
+      <div class="actions">
+        <button class="btn" data-act="linkedin">Compartilhar no LinkedIn</button>
+        <button class="btn ghost" data-act="copy">Copiar texto</button>
+        <button class="btn ghost" data-act="restart">Jogar de novo</button>
+      </div>
+      <div class="share-box" id="sharebox">${shareText(prof)}</div>
+    </div>
+    <p class="fine">Pendências é uma obra de ficção. Pessoas, empresas e fatos são inventados.${CONFIG.autor?` Criado por ${CONFIG.autor}.`:''}</p>
+  `, {aside:false});
+}
+
+function shareText(prof){
+  const first = S.answers.map((a,k)=>({a,k})).find(x=>x.a.opt.stance!=='vao');
+  const pick = first ? `A decisão que mais me fez pensar: “${STEPS[first.k].title}”.` : `Em todas as etapas, olhei para o que estava entre os controles.`;
+  return `Joguei “Pendências”, uma investigação interativa sobre auditoria e segurança da informação.\n\nMeu resultado: ${prof.share}. ${pick}\n\nQuando tudo está formalmente em conformidade, quem olha para o que não aparece no procedimento?\n\n${CONFIG.siteUrl||location.href}`;
+}
+
+/* =====================================================================
+   RENDER + EVENTOS
+   ===================================================================== */
+function render(focus=true){
+  app.innerHTML = S.screen==='intro' ? introView() : S.screen==='final' ? finalView() : stepView();
+  S.bump = false;
+  if(focus){
+    window.scrollTo({top:0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+    const m = document.getElementById('main'); if(m) m.focus({preventScroll:true});
+  }
+}
+
+function toast(msg){
+  const t = document.createElement('div'); t.className='toast'; t.textContent=msg; t.setAttribute('role','status');
+  document.body.appendChild(t); setTimeout(()=>t.remove(), 2200);
+}
+
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if(!b) return;
+  const act = b.dataset.act;
+
+  if(act==='start'){ S.screen='step'; S.i=0; S.phase='ask'; render(); }
+
+  else if(act==='pick'){
+    S.sel = +b.dataset.k;
+    app.querySelectorAll('.opt').forEach(o=>o.setAttribute('aria-checked', o===b?'true':'false'));
+    const reg = app.querySelector('[data-act="register"]'); reg.disabled=false;
+    const h = document.getElementById('hint'); if(h) h.textContent='Você pode mudar de ideia antes de registrar.';
+  }
+
+  else if(act==='register'){
+    if(S.sel===null) return;
+    const opt = STEPS[S.i].options[S.sel];
+    S.answers[S.i] = {k:S.sel, opt};
+    S.justUnlocked = opt.unlock || null;
+    if(opt.unlock) S.unlocked.push(opt.unlock);
+    S.phase='result'; S.bump=true; render();
+  }
+
+  else if(act==='next'){
+    S.sel=null; S.justUnlocked=null;
+    if(S.i < STEPS.length-1){ S.i++; S.phase='ask'; S.screen='step'; }
+    else { S.screen='final'; }
+    render();
+  }
+
+  else if(act==='restart'){ fresh(); render(); }
+
+  else if(act==='copy'){
+    const txt = document.getElementById('sharebox').textContent;
+    const done = () => toast('Texto copiado');
+    if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(txt).then(done, fallback); }
+    else fallback();
+    function fallback(){
+      const ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select(); try{document.execCommand('copy'); done();}catch(_){toast('Selecione e copie o texto manualmente');} ta.remove();
+    }
+  }
+
+  else if(act==='linkedin'){
+    const url = CONFIG.siteUrl || location.href.split('#')[0];
+    const txt = document.getElementById('sharebox').textContent;
+    if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(txt).catch(()=>{}); }
+    toast('Texto copiado: cole no post do LinkedIn');
+    window.open('https://www.linkedin.com/sharing/share-offsite/?url='+encodeURIComponent(url), '_blank', 'noopener');
+  }
+});
+
+render(false);
+})();
+</script>
+</body>
+</html>
